@@ -27,7 +27,9 @@ import uk.ac.manchester.cs.owl.owlapi.OWLLiteralImplString;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
+import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.*;
 
 public class OntologyParser {
@@ -717,10 +719,12 @@ public class OntologyParser {
 		log.info("Serializing ontology in RDF ...");
 		File output = new File(parserInvocation.getOutputRepositoryFolder()
 				+ File.separator + "owlapi.xrdf");
-		IRI newPath = IRI.create("file:" + output.getAbsolutePath());
-		try {
-			this.targetOwlManager.saveOntology(this.targetOwlOntology, new RDFXMLDocumentFormat(),newPath);
-		} catch (OWLOntologyStorageException e) {
+		try (XmlControlFilter stream = new XmlControlFilter(Files.newOutputStream(output.toPath()))) {
+			targetOwlManager.saveOntology(targetOwlOntology, new RDFXMLDocumentFormat(), stream);
+			if (stream.getDroppedCount() > 0) {
+				log.warn("Dropped {} control characters forbidden by XML 1.0 from {}", stream.getDroppedCount(), output);
+			}
+		} catch (OWLOntologyStorageException | IOException e) {
 			log.error(e.getMessage());
 			parserLog.addError(ParserError.OWL_STORAGE_EXCEPTION, "Error buildOWLOntology" + e.getMessage());
 			if (output.exists()) {
